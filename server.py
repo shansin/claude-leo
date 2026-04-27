@@ -26,6 +26,7 @@ load_dotenv()
 FIFO_INPUT = os.getenv("FIFO_INPUT", "/tmp/claude-leo-in.fifo")
 FIFO_OUTPUT = os.getenv("FIFO_OUTPUT", "/tmp/claude-leo-out.fifo")
 OUTPUT_FORMAT = os.getenv("OUTPUT_FORMAT", "text")
+CLAUDE_PERMISSION_MODE = os.getenv("CLAUDE_PERMISSION_MODE")
 MAX_PROMPT_BYTES = 1 * 1024 * 1024  # 1 MiB — guard against runaway writers
 
 
@@ -73,8 +74,11 @@ def ask_claude(prompt: str) -> str:
     """Call `claude -p` exactly like claude_cli.sh and return the text output."""
     log(f"Sending prompt ({len(prompt)} chars) to claude CLI…")
     try:
+        cmd = ["claude", "-p", prompt, "--output-format", OUTPUT_FORMAT]
+        if CLAUDE_PERMISSION_MODE:
+            cmd += ["--permission-mode", CLAUDE_PERMISSION_MODE]
         result = subprocess.run(
-            ["claude", "-p", prompt, "--output-format", OUTPUT_FORMAT],
+            cmd,
             capture_output=True,
             text=True,
             env=os.environ,  # forwards ANTHROPIC_* env vars from .env
@@ -117,6 +121,7 @@ def main() -> None:
     log(f"  Input FIFO:  {FIFO_INPUT}")
     log(f"  Output FIFO: {FIFO_OUTPUT}")
     log(f"  Output fmt:  {OUTPUT_FORMAT}")
+    log(f"  Permission:  {CLAUDE_PERMISSION_MODE or '(not set — claude default)'}")
 
     ensure_fifo(FIFO_INPUT)
     ensure_fifo(FIFO_OUTPUT)
